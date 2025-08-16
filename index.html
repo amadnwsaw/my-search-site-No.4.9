@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NovaSeek AI — 管理後台</title>
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+  :root{
+    --bg:#07071a;
+    --panel:#0f1030;
+    --accent:#7050ff;
+    --muted:#9aa0d9;
+    --card:#121233;
+    --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: 'Roboto', sans-serif;
+    background: linear-gradient(180deg,#050514 0%, #0a0a1a 100%);
+    color:#e9e9ff;
+    -webkit-font-smoothing:antialiased;
+    padding:18px;
+    display:flex;
+    justify-content:center;
+  }
+  .wrap{
+    width:100%;
+    max-width:1200px;
+  }
+
+  header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:18px;
+  }
+  .brand{
+    display:flex;
+    gap:12px;
+    align-items:center;
+  }
+  .logo{
+    font-family:'Orbitron',sans-serif;
+    font-weight:700;
+    font-size:24px;
+    background: linear-gradient(90deg,#a178ff,#70c3ff);
+    -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent;
+    letter-spacing:0.06em;
+  }
+  .subtitle{color:var(--muted); font-size:0.95rem;}
+
+  /* Auth bubble (small circle) */
+  #authButton{
+    width:44px;height:44px;border-radius:999px;border:none;
+    background:linear-gradient(135deg,var(--accent),#4a3ad6);
+    display:flex;align-items:center;justify-content:center;
+    color:white;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(112,80,255,0.18);
+  }
+  #authButton:hover{filter:brightness(1.05)}
+
+  main{
+    display:grid;
+    grid-template-columns: 1fr 360px;
+    gap:16px;
+  }
+
+  /* Left: content */
+  .panel{
+    background: linear-gradient(180deg,var(--panel), #0f1333);
+    border-radius:12px;padding:14px;box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  }
+
+  .searchRow{
+    display:flex;gap:10px;margin-bottom:12px;align-items:center;
+  }
+  .searchRow input{
+    flex:1;padding:12px 14px;border-radius:999px;border:none;background:var(--card);color:#fff;
+    box-shadow: inset 0 0 18px rgba(112,80,255,0.06);
+  }
+  .btn{
+    border:none;padding:10px 14px;border-radius:999px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer;
+    box-shadow:0 6px 20px rgba(112,80,255,0.12);
+  }
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);}
+
+  /* grid of results */
+  .resultsGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;max-height:560px;overflow:auto;padding:6px}
+  .card{
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:10px;padding:10px;border:1px solid rgba(255,255,255,0.02);
+  }
+  .card img{width:100%;height:130px;object-fit:cover;border-radius:8px;margin-bottom:8px}
+
+  .card h4{margin:0 0 6px 0;font-size:1rem}
+  .card p{margin:0;color:#cfcff7;font-size:0.92rem;line-height:1.25}
+  .card small{display:block;margin-top:8px;color:var(--muted)}
+
+  /* Right panel (controls) */
+  .right{
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .sectionTitle{font-weight:700;color:#fff;margin-bottom:6px}
+  .formRow{display:flex;flex-direction:column;gap:8px}
+  input[type=text], textarea, input[type=email], input[type=password]{
+    background:var(--card);border-radius:10px;padding:10px;border:none;color:#fff;
+    outline:none;box-shadow: inset 0 0 16px rgba(112,80,255,0.02)
+  }
+  textarea{min-height:96px;resize:vertical}
+  .small{font-size:0.85rem;color:var(--muted)}
+
+  /* file list */
+  .fileList{display:flex;flex-direction:column;gap:6px}
+  .fileItem{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px}
+
+  /* stats */
+  #chartBox{background:linear-gradient(180deg,#0e1030,#091026);padding:10px;border-radius:10px}
+  .statsRow{display:flex;gap:10px;flex-wrap:wrap}
+  .statBox{flex:1;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);text-align:center}
+
+  footer{
+    margin-top:14px;color:var(--muted);font-size:0.88rem;display:flex;justify-content:space-between;align-items:center;
+  }
+
+  /* responsive */
+  @media (max-width:980px){
+    main{grid-template-columns:1fr}
+    .right{order:2}
+  }
+
+  /* tiny helper */
+  .muted{color:var(--muted)}
+  .danger{background:#b23a3a}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">NovaSeek</div>
+        <div class="subtitle">AI 後台管理</div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="small muted">限定管理員登入</div>
+        <button id="authButton" title="登入 / 登出">登入</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- LEFT: Search & Results & Charts -->
+      <section class="panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div style="font-weight:700">搜尋 / 前台預覽</div>
+          <div class="small muted">登入後可查看搜尋紀錄與統計</div>
+        </div>
+
+        <div class="searchRow">
+          <input id="searchInput" placeholder="輸入關鍵字 (按 Enter 或 點選搜尋)" />
+          <button id="searchBtn" class="btn">搜尋</button>
+          <button id="micBtn" class="btn ghost" title="語音搜尋">🎤</button>
+        </div>
+
+        <div id="results" class="resultsGrid" aria-live="polite"></div>
+
+        <div id="chartBox" style="margin-top:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-weight:700">搜尋統計</div>
+            <div class="small muted">顯示熱門關鍵字與次數</div>
+          </div>
+          <canvas id="searchChart" style="width:100%;height:160px"></canvas>
+        </div>
+      </section>
+
+      <!-- RIGHT: Controls -->
+      <aside class="right">
+        <div class="panel">
+          <div class="sectionTitle">新增單筆資料</div>
+          <div class="formRow">
+            <input id="itemTitle" placeholder="標題 (必填)" type="text" />
+            <input id="itemKeywords" placeholder="關鍵字，請以逗號分隔 (選填)" type="text" />
+            <textarea id="itemContent" placeholder="內容 / 描述 (必填)"></textarea>
+            <input id="fileInput" type="file" accept="image/*" />
+            <div style="display:flex;gap:8px;align-items:center">
+              <button id="addSingleBtn" class="btn">新增資料</button>
+              <button id="clearFormBtn" class="btn ghost">清除</button>
+            </div>
+            <div class="small muted">上傳圖片會先上傳至 Firebase Storage，並將 URL 寫入資料。</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sectionTitle">批次匯入 (JSON 檔)</div>
+          <div class="formRow">
+            <input id="jsonFile" type="file" accept=".json,application/json" />
+            <div style="display:flex;gap:8px">
+              <button id="importJsonBtn" class="btn">匯入 JSON</button>
+              <button id="sampleJsonBtn" class="btn ghost">取得匯入範例</button>
+            </div>
+            <div class="small muted">每筆物件格式: { "title":"...", "keywords":[...], "content":"...", "image":"(選填)"} </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="sectionTitle">搜尋紀錄</div>
+            <button id="refreshLogs" class="btn ghost">重新整理</button>
+          </div>
+          <div id="logsArea" style="max-height:220px;overflow:auto;margin-top:8px"></div>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="sectionTitle">管理 / 匯出</div>
+            <div style="display:flex;gap:8px">
+              <button id="exportBtn" class="btn">匯出 JSON</button>
+              <button id="deleteAllBtn" class="btn ghost danger" title="慎用">全部刪除</button>
+            </div>
+          </div>
+          <div class="small muted" style="margin-top:8px">匯出目前資料集合到 JSON 檔案。</div>
+        </div>
+
+      </aside>
+    </main>
+
+    <footer style="margin-top:18px">
+      <div class="small muted">Copyright © 2025 novaseek — 保留所有權利。</div>
+      <div class="small muted">NovaSeek 管理後台</div>
+    </footer>
+  </div>
+
+  <!-- Firebase + App Logic -->
+  <script type="module">
+    /**************************************************************************
+     * NovaSeek Admin (single-file)
+     * Features:
+     *  - Firebase Auth (only ALLOWED_EMAIL can log in)
+     *  - Firestore: collection 'aiSearchData' for items, 'searchLogs' for logs
+     *  - Storage: upload images
+     *  - Add single, import JSON batch, export, delete all, show logs, chart stats
+     *
+     * NOTE:
+     *  - Replace firebaseConfig with your own if needed.
+     *  - Make sure Firestore & Storage security rules allow authenticated admin actions.
+     **************************************************************************/
+
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      getDocs,
+      query,
+      orderBy,
+      deleteDoc,
+      doc,
+      serverTimestamp,
+      where
+    } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-firestore.js";
+    import {
+      getStorage,
+      ref as storageRef,
+      uploadBytes,
+      getDownloadURL
+    } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-storage.js";
+
+    // ---------- CONFIG ----------
+    const firebaseConfig = {
+      apiKey: "AIzaSyA7K4x1Di_xUaVt7MF08LfumJxc10dqa3c",
+      authDomain: "sample-firebase-ai-app-df21b.firebaseapp.com",
+      projectId: "sample-firebase-ai-app-df21b",
+      storageBucket: "sample-firebase-ai-app-df21b.firebasestorage.app",
+      messagingSenderId: "762970139210",
+      appId: "1:762970139210:web:149e9ab5e9593a484cd4b3"
+    };
+
+    // 只允許此 email 登入後台（可改）
+    const ALLOWED_EMAIL = "amadnwsaw@gmail.com";
+
+    // ---------- INIT ----------
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    // DOM
+    const authButton = document.getElementById("authButton");
+    const searchInput = document.getElementById("searchInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const micBtn = document.getElementById("micBtn");
+    const resultsEl = document.getElementById("results");
+    const searchChartCanvas = document.getElementById("searchChart");
+
+    const itemTitle = document.getElementById("itemTitle");
+    const itemKeywords = document.getElementById("itemKeywords");
+    const itemContent = document.getElementById("itemContent");
+    const fileInput = document.getElementById("fileInput");
+    const addSingleBtn = document.getElementById("addSingleBtn");
+    const clearFormBtn = document.getElementById("clearFormBtn");
+
+    const jsonFile = document.getElementById("jsonFile");
+    const importJsonBtn = document.getElementById("importJsonBtn");
+    const sampleJsonBtn = document.getElementById("sampleJsonBtn");
+
+    const logsArea = document.getElementById("logsArea");
+    const refreshLogs = document.getElementById("refreshLogs");
+
+    const exportBtn = document.getElementById("exportBtn");
+    const deleteAllBtn = document.getElementById("deleteAllBtn");
+
+    // state
+    let currentUser = null;
+    let chartInstance = null;
+
+    // ---------- AUTH UI & HANDLERS ----------
+    authButton.addEventListener("click", () => {
+      if (currentUser) {
+        // logout
+        signOut(auth).catch(e => alert("登出失敗: " + e.message));
+      } else {
+        openLoginDialog();
+      }
+    });
+
+    function openLoginDialog() {
+      // create small modal content inside header - reuse a simple prompt using browser prompt for simplicity
+      // But we want an inline form — we'll inject into a temporary popup div
+      const popup = document.createElement("div");
+      popup.style.position = "fixed";
+      popup.style.left = "0";
+      popup.style.top = "0";
+      popup.style.right = "0";
+      popup.style.bottom = "0";
+      popup.style.background = "rgba(0,0,0,0.45)";
+      popup.style.display = "flex";
+      popup.style.alignItems = "center";
+      popup.style.justifyContent = "center";
+      popup.style.zIndex = 9999;
+
+      const box = document.createElement("div");
+      box.style.width = "360px";
+      box.style.padding = "16px";
+      box.style.borderRadius = "12px";
+      box.style.background = "#0f1230";
+      box.style.boxShadow = "0 8px 30px rgba(0,0,0,0.6)";
+      box.innerHTML = `
+        <div style="font-weight:700;margin-bottom:8px;color:#fff">登入 NovaSeek 後台</div>
+        <input id="__loginEmail" type="email" placeholder="Email" style="width:100%;padding:10px;border-radius:8px;border:none;background:#121233;color:#fff;margin-bottom:8px" />
+        <input id="__loginPass" type="password" placeholder="密碼" style="width:100%;padding:10px;border-radius:8px;border:none;background:#121233;color:#fff;margin-bottom:10px" />
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button id="__loginCancel" style="padding:8px 12px;border-radius:8px;border:none;background:transparent;color:#bbb">取消</button>
+          <button id="__loginSubmit" style="padding:8px 12px;border-radius:8px;background:var(--accent);color:#fff;border:none">登入</button>
+        </div>
+      `;
+      popup.appendChild(box);
+      document.body.appendChild(popup);
+
+      const emailInput = document.getElementById("__loginEmail");
+      const passInput = document.getElementById("__loginPass");
+      document.getElementById("__loginCancel").addEventListener("click", () => popup.remove());
+      document.getElementById("__loginSubmit").addEventListener("click", async () => {
+        const mail = emailInput.value.trim();
+        const pw = passInput.value;
+        if (!mail || !pw) return alert("請輸入完整帳密");
+        if (mail !== ALLOWED_EMAIL) return alert("此帳號無權登入後台");
+        try {
+          await signInWithEmailAndPassword(auth, mail, pw);
+          popup.remove();
+        } catch (err) {
+          alert("登入失敗: " + err.message);
+        }
+      });
+    }
+
+    onAuthStateChanged(auth, (u) => {
+      currentUser = u;
+      if (u) {
+        if (u.email !== ALLOWED_EMAIL) {
+          // 強制登出非允許帳號
+          signOut(auth);
+          currentUser = null;
+          alert("此帳號無權存取後台");
+          updateAuthUI();
+          return;
+        }
+        updateAuthUI();
+        loadAllData(); // load items & logs & stats
+      } else {
+        updateAuthUI();
+        clearUIAfterLogout();
+      }
+    });
+
+    function updateAuthUI(){
+      if (currentUser){
+        authButton.textContent = (currentUser.displayName ? currentUser.displayName[0].toUpperCase() : currentUser.email[0].toUpperCase());
+        authButton.title = `登出 (${currentUser.email})`;
+      } else {
+        authButton.textContent = '登入';
+        authButton.title = '登入後台';
+      }
+    }
+
+    // ---------- SEARCH / SHOW ----------
+    searchBtn.addEventListener("click", () => performSearch(searchInput.value.trim()));
+    searchInput.addEventListener("keydown", (e) => { if (e.key === "Enter") performSearch(searchInput.value.trim()); });
+
+    async function performSearch(keyword){
+      resultsEl.innerHTML = '<div class="muted" style="padding:12px">搜尋中…</div>';
+      if (!keyword) { resultsEl.innerHTML = '<div class="muted" style="padding:12px">請輸入關鍵字</div>'; return; }
+
+      try {
+        // read collection 'aiSearchData'
+        const q = collection(db, "aiSearchData");
+        const snap = await getDocs(q);
+        const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const lk = keyword.toLowerCase();
+        const filtered = items.filter(it =>
+          (it.title && it.title.toLowerCase().includes(lk)) ||
+          (it.content && it.content.toLowerCase().includes(lk)) ||
+          (typeof it.keywords === "string" && it.keywords.toLowerCase().includes(lk)) ||
+          (Array.isArray(it.keywords) && it.keywords.join(",").toLowerCase().includes(lk))
+        );
+
+        renderResults(filtered);
+
+        // write search log if logged in
+        if (currentUser) {
+          await addDoc(collection(db, "searchLogs"), {
+            keyword,
+            user: currentUser.email,
+            ts: serverTimestamp()
+          });
+          // reload stats
+          loadStats();
+          loadLogs();
+        }
+      } catch (err) {
+        console.error(err);
+        resultsEl.innerHTML = `<div style="padding:12px;color:#f88">搜尋錯誤：${err.message}</div>`;
+      }
+    }
+
+    function renderResults(items){
+      resultsEl.innerHTML = "";
+      if (!items.length){
+        resultsEl.innerHTML = '<div class="muted" style="padding:12px">找不到結果</div>';
+        return;
+      }
+      for (const it of items){
+        const card = document.createElement("div");
+        card.className = 'card';
+        const img = it.image || it.imageUrl || '';
+        card.innerHTML = `
+          ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(it.title||'')}" />` : ''}
+          <h4>${escapeHtml(it.title || '無標題')}</h4>
+          <p>${escapeHtml(truncate(it.content || it.description || '', 200))}</p>
+          <small>關鍵字: ${Array.isArray(it.keywords) ? it.keywords.join(', ') : (it.keywords || '')}</small>
+        `;
+        resultsEl.appendChild(card);
+      }
+    }
+
+    function escapeHtml(s=''){ return String(s).replace(/[&<>"']/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c])); }
+    function truncate(s, n){ return s.length>n? s.slice(0,n-1)+"…": s; }
+
+    // ---------- ADD SINGLE ITEM (with optional file upload) ----------
+    addSingleBtn.addEventListener("click", async () => {
+      const title = itemTitle.value.trim();
+      const content = itemContent.value.trim();
+      if (!title || !content) return alert("標題與內容為必填");
+      const keywords = itemKeywords.value.split(",").map(s=>s.trim()).filter(Boolean);
+
+      // optionally upload file
+      let imageUrl = "";
+      const f = fileInput.files[0];
+      try {
+        if (f){
+          const path = `items/${Date.now()}_${f.name}`;
+          const stRef = storageRef(storage, path);
+          const snapshot = await uploadBytes(stRef, f);
+          imageUrl = await getDownloadURL(snapshot.ref);
+        }
+        // write to Firestore
+        await addDoc(collection(db, "aiSearchData"), {
+          title, content, keywords, image: imageUrl, createdAt: serverTimestamp()
+        });
+        alert("新增成功");
+        // clear
+        itemTitle.value = ""; itemKeywords.value = ""; itemContent.value=""; fileInput.value="";
+        loadAllData();
+      } catch (err){
+        console.error(err);
+        alert("新增失敗: " + err.message);
+      }
+    });
+
+    clearFormBtn.addEventListener("click", () => {
+      itemTitle.value = ""; itemKeywords.value = ""; itemContent.value=""; fileInput.value="";
+    });
+
+    // ---------- IMPORT JSON ----------
+    importJsonBtn.addEventListener("click", async () => {
+      const f = jsonFile.files[0];
+      if (!f) return alert("請先選擇 JSON 檔案");
+      try {
+        const txt = await f.text();
+        const data = JSON.parse(txt);
+        if (!Array.isArray(data)) return alert("JSON 必須為陣列");
+        const promises = [];
+        for (const it of data){
+          const docObj = {
+            title: it.title || it.name || "",
+            content: it.content || it.description || "",
+            keywords: it.keywords || it.tags || [],
+            image: it.image || "",
+            createdAt: serverTimestamp()
+          };
+          // simple validation
+          if (!docObj.title || !docObj.content) continue;
+          promises.push(addDoc(collection(db, "aiSearchData"), docObj));
+        }
+        await Promise.all(promises);
+        alert("匯入完成 (" + promises.length + " 筆)");
+        jsonFile.value = "";
+        loadAllData();
+      } catch (err) {
+        console.error(err);
+        alert("匯入失敗: " + err.message);
+      }
+    });
+
+    sampleJsonBtn.addEventListener("click", () => {
+      const sample = [
+        { "title":"藝人A 最新專輯上線","keywords":["娛樂","專輯","藝人A"], "content":"藝人A 發行新專輯，破紀錄…" },
+        { "title":"上市公司 B 公告財報","keywords":["財經","上市公司B"], "content":"B 公司季度營收成長 15%，..."}
+      ];
+      const blob = new Blob([JSON.stringify(sample, null, 2)], {type:"application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "nova_sample_import.json"; document.body.appendChild(a);
+      a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    // ---------- LOGS / STATS ----------
+    refreshLogs.addEventListener("click", () => loadLogs());
+
+    async function loadLogs(){
+      logsArea.innerHTML = "<div class='small muted'>載入中…</div>";
+      try {
+        const snap = await getDocs(query(collection(db, "searchLogs"), orderBy("ts", "desc")));
+        if (snap.empty) { logsArea.innerHTML = "<div class='small muted'>目前無搜尋紀錄</div>"; return; }
+        logsArea.innerHTML = "";
+        for (const d of snap.docs.slice(0,200)){
+          const data = d.data();
+          const time = data.ts ? (new Date(data.ts.seconds*1000)).toLocaleString() : '-';
+          const div = document.createElement("div");
+          div.className = "fileItem";
+          div.style.marginBottom = "6px";
+          div.innerHTML = `<div style="font-size:0.94rem">${escapeHtml(data.keyword)}</div><div class="small muted">${escapeHtml(data.user||'')} · ${time}</div>`;
+          logsArea.appendChild(div);
+        }
+      } catch (err){
+        console.error(err); logsArea.innerHTML = `<div class="small muted">載入失敗：${err.message}</div>`;
+      }
+    }
+
+    async function loadStats(){
+      try {
+        // read all logs and compute counts
+        const snap = await getDocs(collection(db, "searchLogs"));
+        const counts = {};
+        snap.forEach(d => {
+          const k = d.data().keyword || "";
+          if (!k) return;
+          counts[k] = (counts[k]||0) + 1;
+        });
+        const labels = Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,10);
+        const values = labels.map(l=>counts[l]);
+
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(searchChartCanvas, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: '搜尋次數',
+              data: values,
+              backgroundColor: 'rgba(112,80,255,0.9)'
+            }]
+          },
+          options: {
+            responsive:true,
+            plugins: { legend: { display:false } },
+            scales: {
+              x: { ticks: { color: '#cfcff7' } },
+              y: { ticks: { color: '#cfcff7' } }
+            }
+          }
+        });
+      } catch (err){ console.error("載入統計失敗", err); }
+    }
+
+    // ---------- LOAD ALL DATA (items + stats + logs) ----------
+    async function loadAllData(){
+      await Promise.all([loadItems(), loadLogs(), loadStats()]);
+    }
+
+    async function loadItems(){
+      // keep initial preview (no search) — show recent items
+      resultsEl.innerHTML = '<div class="small muted" style="padding:12px">載入資料中…</div>';
+      try {
+        const snap = await getDocs(query(collection(db, "aiSearchData"), orderBy("createdAt", "desc")));
+        const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderResults(items.slice(0, 60)); // show recent 60
+      } catch (err){
+        console.error(err);
+        resultsEl.innerHTML = `<div class="small muted" style="padding:12px">載入失敗：${err.message}</div>`;
+      }
+    }
+
+    // ---------- EXPORT & DELETE ----------
+    exportBtn.addEventListener("click", async () => {
+      if (!confirm("匯出目前 aiSearchData 內全部資料為 JSON？")) return;
+      try {
+        const snap = await getDocs(collection(db, "aiSearchData"));
+        const arr = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+        const blob = new Blob([JSON.stringify(arr, null, 2)], {type:"application/json"});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a"); a.href = url; a.download = "aiSearchData_export.json"; document.body.appendChild(a); a.click();
+        a.remove(); URL.revokeObjectURL(url);
+      } catch (err){
+        alert("匯出失敗: " + err.message);
+      }
+    });
+
+    deleteAllBtn.addEventListener("click", async () => {
+      if (!confirm("確定要刪除 aiSearchData 所有文件？此操作不可還原")) return;
+      try {
+        const snap = await getDocs(collection(db, "aiSearchData"));
+        for (const d of snap.docs) { await deleteDoc(doc(db, "aiSearchData", d.id)); }
+        alert("已刪除全部資料");
+        loadItems();
+      } catch (err) { alert("刪除失敗: " + err.message); }
+    });
+
+    // ---------- MIC (speech to text) ----------
+    if (window.SpeechRecognition || window.webkitSpeechRecognition){
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new Rec();
+      rec.lang = 'zh-TW'; rec.interimResults = false;
+      micBtn.addEventListener("click", () => {
+        rec.start();
+      });
+      rec.onresult = (e) => {
+        const t = e.results[0][0].transcript;
+        searchInput.value = t;
+        performSearch(t);
+      };
+      rec.onerror = e => alert("語音辨識錯誤: " + e.error);
+    } else {
+      micBtn.disabled = true; micBtn.title = "此瀏覽器不支援語音辨識";
+    }
+
+    // ---------- HELPERS ----------
+    function clearUIAfterLogout(){
+      resultsEl.innerHTML = '<div class="small muted" style="padding:12px">請登入以查看並管理資料</div>';
+      logsArea.innerHTML = '<div class="small muted" style="padding:12px">需登入後才會顯示搜尋紀錄</div>';
+      if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+    }
+
+    // small initial state
+    clearUIAfterLogout();
+
+    // ---------- FIRESTORE RULES (建議) ----------
+    /*
+    建議你把 Firestore 安全規則設為：只有已登入的特定 email 才能寫入/讀取後台集合
+    (請在 Firebase Console -> Firestore -> Rules 修改)
+    以下僅為示範 — 請測試後再上線使用：
+
+    rules_version = '2';
+    service cloud.firestore {
+      match /databases/{database}/documents {
+        match /aiSearchData/{docId} {
+          allow read: if true; // 前台可讀
+          allow write: if request.auth != null && request.auth.token.email == "amadnwsaw@gmail.com";
+        }
+        match /searchLogs/{logId} {
+          allow read, write: if request.auth != null && request.auth.token.email == "amadnwsaw@gmail.com";
+        }
+        // 其他集合視情況設定...
+      }
+    }
+
+    Storage 規則也要設定允許管理者上傳：
+    service firebase.storage {
+      match /b/{bucket}/o {
+        match /items/{allPaths=**} {
+          allow read: if true;
+          allow write: if request.auth != null && request.auth.token.email == "amadnwsaw@gmail.com";
+        }
+      }
+    }
+    */
+
+    // End of module
+  </script>
+</body>
+</html>
